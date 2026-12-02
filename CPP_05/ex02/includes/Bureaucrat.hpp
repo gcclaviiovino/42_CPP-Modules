@@ -28,11 +28,13 @@ class Bureaucrat {
 	void				signForm( AForm& f );
 
 	class	GradeTooHighException : public std::exception {
-		virtual const char* what() const throw();
+		public:
+			virtual const char* what() const throw();
 	};
 
 	class	GradeTooLowException : public std::exception {
-		virtual const char* what() const throw();
+		public:
+			virtual const char* what() const throw();
 	};
 	
 	void	executeForm(AForm const & form) const;

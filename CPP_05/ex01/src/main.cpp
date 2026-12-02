@@ -36,7 +36,7 @@ int main()
 		std::cout << mediumForm << std::endl;
 		std::cout << hardForm << std::endl;
 	}
-	catch (const std::exception &e) 
+	catch (const std::exception &e)
 	{
 		std::cerr << "Exception: " << e.what() << std::endl;
 	}
@@ -65,6 +65,68 @@ int main()
 		Form negativeGrade("Form Negativo", -10, 10); 
 	} 
 	catch (const std::exception &e) 
+	{
+		std::cerr << "Exception: " << e.what() << std::endl;
+	}
+
+	// INVALID INCREMENT/DECREMENT
+	try
+	{
+		Bureaucrat highEdgeCase("Pippo al limite(alto)", 1);
+		std::cout << highEdgeCase << std::endl;
+
+		highEdgeCase.incrementGrade();
+	} 
+	catch (const std::exception &e) 
+	{
+		std::cerr << "Exception: " << e.what() << std::endl;
+	}
+
+	try
+	{
+		Bureaucrat lowEdgeCase("Pippo al limite(basso)", 150);
+		std::cout << lowEdgeCase << std::endl;
+
+		lowEdgeCase.decrementGrade();
+	}
+	catch (const std::exception &e)
+	{
+		std::cerr << "Exception: " << e.what() << std::endl;
+	}
+
+	// GETTERS
+	{
+		Bureaucrat b("Getter", 42);
+		std::cout << "getName():  " << b.getName() << std::endl;
+		std::cout << "getGrade(): " << b.getGrade() << std::endl;
+	}
+
+	// CATCHING THE SPECIFIC EXCEPTION TYPES
+	try
+	{
+		Bureaucrat tooHigh("TooHigh", 0);
+	}
+	catch (const Bureaucrat::GradeTooHighException &e)
+	{
+		std::cerr << "Caught Bureaucrat::GradeTooHighException" << std::endl;
+	}
+	try
+	{
+		Bureaucrat tooLow("TooLow", 151);
+	}
+	catch (const Bureaucrat::GradeTooLowException &e)
+	{
+		std::cerr << "Caught Bureaucrat::GradeTooLowException" << std::endl;
+	}
+
+	// BOUNDARY VALUES ARE VALID
+	try
+	{
+		Bureaucrat top("Top", 1);
+		Bureaucrat low("Low", 150);
+		std::cout << top << std::endl << low << std::endl;
+	}
+	catch (const std::exception &e)
 	{
 		std::cerr << "Exception: " << e.what() << std::endl;
 	}

@@ -1,8 +1,9 @@
 #ifndef FORM_HPP
 # define FORM_HPP
 
-# include <stdbool.h>
-# include "Bureaucrat.hpp"
+# include <string>
+# include <iostream>
+# include <exception>
 
 class Bureaucrat;
 
@@ -26,14 +27,16 @@ class	Form {
 	bool				getFormStatus() const;
 	int					getGradeToSign() const;
 	int					getGradeToExec() const;
-	void				beSigned(Bureaucrat& b);
+	void				beSigned(const Bureaucrat& b);
 
 	class	GradeTooHighException : public std::exception {
-		virtual const char* what() const throw();
+		public:
+			virtual const char* what() const throw();
 	};
 
 	class	GradeTooLowException : public std::exception {
-		virtual const char* what() const throw();
+		public:
+			virtual const char* what() const throw();
 	};
 };
 

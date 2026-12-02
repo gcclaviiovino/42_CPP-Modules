@@ -66,8 +66,8 @@ int main()
 		std::cout << lowEdgeCase << std::endl;
 
 		lowEdgeCase.decrementGrade();
-	} 
-	catch (const std::exception &e) 
+	}
+	catch (const std::exception &e)
 	{
 		std::cerr << "Exception: " << e.what() << std::endl;
 	}

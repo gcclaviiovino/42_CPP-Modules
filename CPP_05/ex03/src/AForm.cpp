@@ -70,7 +70,7 @@ int	AForm::getGradeToExec() const
 	return (gradeToExec);
 }
 
-void	AForm::beSigned(Bureaucrat& b)
+void	AForm::beSigned(const Bureaucrat& b)
 {
 	isGradeValid(b.getGrade(), gradeToSign);
 	this->isSigned = true;

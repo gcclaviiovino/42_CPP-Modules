@@ -1,4 +1,6 @@
 #include "Form.hpp"
+#include "Bureaucrat.hpp"
+
 
 Form::Form()
 	: formName(""), isSigned(false), gradeToSign(1), gradeToExec(1)
@@ -70,7 +72,7 @@ int	Form::getGradeToExec() const
 	return (gradeToExec);
 }
 
-void	Form::beSigned(Bureaucrat& b)
+void	Form::beSigned(const Bureaucrat& b)
 {
 	isGradeValid(b.getGrade(), gradeToSign);
 	this->isSigned = true;
@@ -78,7 +80,7 @@ void	Form::beSigned(Bureaucrat& b)
 
 std::ostream&	operator<<(std::ostream& out, const Form& f)
 {
-	out << f.getFormName() << " with status: " << f.getFormStatus();
+	out << f.getFormName() << " with status: " << (f.getFormStatus() ? "signed" : "not signed");
 	out << "\nGrade required to sign: " << f.getGradeToSign();
 	out << "; grade required to execute: " << f.getGradeToExec() << ".";
 	return (out);
