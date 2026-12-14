@@ -1,5 +1,10 @@
 #include "ScalarConverter.hpp"
 
+// #include <stdio.h>
+#include <limits.h>
+#include <float.h>
+
+
 ScalarConverter::ScalarConverter()
 {}
 
@@ -81,7 +86,7 @@ static void	error_case()
 	std::cout << "double: impossible" << std::endl;
 }
 
-static void	display_all(char c, int i, float f, double d)
+static void	display_all(char c, int i, float f, double d, long val)
 {
 	std::cout << "char: ";
 	if (!std::isprint(c))
@@ -95,7 +100,7 @@ static void	display_all(char c, int i, float f, double d)
 		std::cout << c << std::endl;
 
 	std::cout << "int: ";
-	if (i < -std::numeric_limits<int>::max() || i > std::numeric_limits<int>::max())
+	if (val < std::numeric_limits<int>::min() || val > std::numeric_limits<int>::max())
 		std::cout << "impossible" << std::endl;
 	else
 		std::cout << i << std::endl;
@@ -103,8 +108,10 @@ static void	display_all(char c, int i, float f, double d)
 	std::cout << "float: ";
 	long int	pre = static_cast<long int>(f);
 	int suff = (long)(f * 10) % 10;
-	if (f < -std::numeric_limits<float>::max() || f > std::numeric_limits<float>::max())
+	if (val < -(std::numeric_limits<float>::max()) || val > std::numeric_limits<float>::max())
 		std::cout << "impossible" << std::endl;
+	else if (pre >= std::numeric_limits<int>::max() || pre <= std::numeric_limits<int>::min())
+		std::cout << std::fixed << std::setprecision(1) << d << "f" << std::endl;
 	else
 		std::cout << pre << "." << suff << "f" << std::endl;
 
@@ -169,11 +176,12 @@ void	ScalarConverter::convert(const std::string &lit) {
 	}
 
 	char	displayChar = (actualChar != -1) ? actualChar : static_cast<char>(
-		(actualInt != -1) ? actualInt : ((actualFloat != -1.0f) ? actualFloat :
-		((actualDouble != -1.0) ? actualDouble : 0)));
+		(actualInt != -1 && actualInt <= 126) ? actualInt : ((actualFloat != -1.0f) ? actualFloat :
+		((actualDouble != -1.0) ? actualDouble : 0)));	
 	int		displayInt = (actualInt != -1) ? actualInt : static_cast<int>((displayChar > 0) ? displayChar : longValue);
 	float	displayFloat = (actualFloat != -1.0f) ? actualFloat : static_cast<float>(longValue);
 	double	displayDouble = (actualDouble != -1.0) ? actualDouble : static_cast<double>(longValue);
 
-	display_all(displayChar, displayInt, displayFloat, displayDouble);
+	display_all(displayChar, displayInt, displayFloat, displayDouble, longValue);
 }
+
