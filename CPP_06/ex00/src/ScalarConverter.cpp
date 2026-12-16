@@ -1,10 +1,5 @@
 #include "ScalarConverter.hpp"
 
-// #include <stdio.h>
-#include <limits.h>
-#include <float.h>
-
-
 ScalarConverter::ScalarConverter()
 {}
 
@@ -21,13 +16,32 @@ ScalarConverter&	ScalarConverter::operator=(const ScalarConverter &other) {
 ScalarConverter::~ScalarConverter()
 {}
 
-static bool	allDigit(const std::string &str)
+static e_type	numberType(const std::string &str)
 {
-	for (int i = 0; str[i]; i++) {
-		if (!std::isdigit(str[i]))
-			return false;
+	size_t	i = (str[0] == '+' || str[0] == '-') ? 1 : 0;
+	size_t	end = str.length();
+	bool	hasDigit = false;
+	bool	hasDot = false;
+	bool	hasF = false;
+
+	if (end > i && str[end - 1] == 'f')
+	{
+		hasF = true;
+		end--;
 	}
-	return true;
+	for (; i < end; i++) {
+		if (std::isdigit(static_cast<unsigned char>(str[i])))
+			hasDigit = true;
+		else if (str[i] == '.' && !hasDot)
+			hasDot = true;
+		else
+			return ERROR;
+	}
+	if (!hasDigit || (hasF && !hasDot))
+		return ERROR;
+	if (hasF)
+		return FLOAT;
+	return hasDot ? DOUBLE : INT;
 }
 
 static bool	isPseudo(const std::string &str)
@@ -40,28 +54,17 @@ static bool	isPseudo(const std::string &str)
 }
 
 static e_type	parse_input(const std::string &input) {
-	if (input.length() == 1)
-	{
-		if (std::isdigit(input[0]))
-			return INT;
+	if (input.empty())
+		return ERROR;
+	if (input.length() == 1 && !std::isdigit(static_cast<unsigned char>(input[0])))
 		return CHAR;
-	}
-	else if ((input[0] == '-' || std::isdigit(input[0])) && allDigit(input.substr(1)))
-		return INT;
-	else if (input.find('.') != std::string::npos)
-	{
-		if (input.find('f') != std::string::npos)
-			return FLOAT;
-		return DOUBLE;
-	}
-	else if (isPseudo(input.c_str()))
+	if (isPseudo(input))
 	{
 		if (input.find("anf") != std::string::npos || input.find("nff") != std::string::npos)
 			return PSEUDOF;
 		return PSEUDO;
 	}
-
-	return ERROR;
+	return numberType(input);
 }
 
 static void	pseudo_case(const std::string &lit, enum e_type type) {
@@ -86,102 +89,80 @@ static void	error_case()
 	std::cout << "double: impossible" << std::endl;
 }
 
-static void	display_all(char c, int i, float f, double d, long val)
+static void	display_all(double d, float f)
 {
+	const double	floatMax = std::numeric_limits<float>::max();
+	const double	doubleMax = std::numeric_limits<double>::max();
+
 	std::cout << "char: ";
-	if (!std::isprint(c))
-	{
-		if ((c > 0 && c < 9) || (c >= 11 && c <= 31))
-			std::cout << "Not displayable" << std::endl;
-		else
-			std::cout << "impossible (e.i. NULL or out-of-range input)" << std::endl;
-	}
+	if (d <= -1.0 || d >= 128.0)
+		std::cout << "impossible" << std::endl;
+	else if (!std::isprint(static_cast<int>(d)))
+		std::cout << "Non displayable" << std::endl;
 	else
-		std::cout << c << std::endl;
+		std::cout << "'" << static_cast<char>(d) << "'" << std::endl;
 
 	std::cout << "int: ";
-	if (val < std::numeric_limits<int>::min() || val > std::numeric_limits<int>::max())
+	if (d < std::numeric_limits<int>::min() || d > std::numeric_limits<int>::max())
 		std::cout << "impossible" << std::endl;
 	else
-		std::cout << i << std::endl;
+		std::cout << static_cast<int>(d) << std::endl;
+
+	std::cout << std::fixed << std::setprecision(1);
 
 	std::cout << "float: ";
-	long int	pre = static_cast<long int>(f);
-	int suff = (long)(f * 10) % 10;
-	if (val < -(std::numeric_limits<float>::max()) || val > std::numeric_limits<float>::max())
+	if (d < -floatMax || d > floatMax)
 		std::cout << "impossible" << std::endl;
-	else if (pre >= std::numeric_limits<int>::max() || pre <= std::numeric_limits<int>::min())
-		std::cout << std::fixed << std::setprecision(1) << d << "f" << std::endl;
 	else
-		std::cout << pre << "." << suff << "f" << std::endl;
+		std::cout << f << "f" << std::endl;
 
 	std::cout << "double: ";
-	if (d < -std::numeric_limits<double>::max() || d > std::numeric_limits<double>::max())
+	if (d < -doubleMax || d > doubleMax)
 		std::cout << "impossible" << std::endl;
 	else
-		std::cout << std::fixed << std::setprecision(1) << d << std::endl;
+		std::cout << d << std::endl;
 }
 
 void	ScalarConverter::convert(const std::string &lit) {
-	e_type	flag = parse_input(lit);
-	char	actualChar = -1;
-	int		actualInt = -1;
-	float	actualFloat = -1.0f;
-	double	actualDouble = -1.0;
+	e_type	type = parse_input(lit);
 
-	long	longValue;
-
-	switch (flag) {
+	switch (type) {
 		case CHAR:
 		{
-			actualChar = lit[0];
-			longValue = static_cast<long>(actualChar);
+			char	c = lit[0];
+			display_all(static_cast<double>(c), static_cast<float>(c));
 			break;
 		}
 		case INT:
 		{
-			actualInt = std::atoi(lit.c_str());
-			longValue = std::strtol(lit.c_str(), NULL, 10);
+			double	d = strtod(lit.c_str(), NULL);
+			if (d < std::numeric_limits<int>::min() || d > std::numeric_limits<int>::max())
+			{
+				display_all(d, static_cast<float>(d));
+				break;
+			}
+			int		i = static_cast<int>(strtol(lit.c_str(), NULL, 10));
+			display_all(static_cast<double>(i), static_cast<float>(i));
 			break;
 		}
 		case FLOAT:
-		case PSEUDOF:
 		{
-			actualFloat = std::strtof(lit.c_str(), NULL);
-			if (flag == PSEUDOF)
-			{
-				pseudo_case(lit, flag);
-				return ;
-			}
-			longValue = std::strtol(lit.c_str(), NULL, 10);
+			float	f = strtof(lit.c_str(), NULL);
+			display_all(static_cast<double>(f), f);
 			break;
 		}
 		case DOUBLE:
-		case PSEUDO:
 		{
-			actualDouble = std::strtod(lit.c_str(), NULL);
-			if (flag == PSEUDO)
-			{
-				pseudo_case(lit, flag);
-				return ;
-			}
-			longValue = std::strtol(lit.c_str(), NULL, 10);
+			double	d = strtod(lit.c_str(), NULL);
+			display_all(d, static_cast<float>(d));
 			break;
 		}
+		case PSEUDO:
+		case PSEUDOF:
+			pseudo_case(lit, type);
+			break;
 		case ERROR:
-		{
 			error_case();
-			return ;
-		}
+			break;
 	}
-
-	char	displayChar = (actualChar != -1) ? actualChar : static_cast<char>(
-		(actualInt != -1 && actualInt <= 126) ? actualInt : ((actualFloat != -1.0f) ? actualFloat :
-		((actualDouble != -1.0) ? actualDouble : 0)));	
-	int		displayInt = (actualInt != -1) ? actualInt : static_cast<int>((displayChar > 0) ? displayChar : longValue);
-	float	displayFloat = (actualFloat != -1.0f) ? actualFloat : static_cast<float>(longValue);
-	double	displayDouble = (actualDouble != -1.0) ? actualDouble : static_cast<double>(longValue);
-
-	display_all(displayChar, displayInt, displayFloat, displayDouble, longValue);
 }
-
