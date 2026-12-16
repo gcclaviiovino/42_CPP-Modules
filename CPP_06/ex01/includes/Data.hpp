@@ -2,7 +2,7 @@
 # define DATA_HPP
 
 # include <string>
-# include <cstring>
+# include <stdint.h>
 
 typedef struct Data
 {

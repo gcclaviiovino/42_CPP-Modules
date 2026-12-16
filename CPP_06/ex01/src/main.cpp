@@ -1,4 +1,6 @@
 #include "Serializer.hpp"
+#include <fstream>
+
 
 int	main() {
 	Data	*test = new Data;
@@ -18,6 +20,10 @@ int	main() {
 	std::cout << "Sender: " << deserialized->sender << std::endl;
 	std::cout << "Message: " << deserialized->message << std::endl;
 
+	if (deserialized == test)
+		std::cout << "OK: pointers are equal" << std::endl;
+	else
+		std::cout << "KO: pointers differ" << std::endl;
+		
 	delete test;
-	delete deserialized;
 }
