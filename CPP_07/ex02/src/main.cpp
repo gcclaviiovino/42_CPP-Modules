@@ -18,13 +18,6 @@ static void	print(std::string const &name, Array<T> const &arr) {
 
 int main()
 {
-	title("Tip: new int() is value-initialized");
-	{
-		int	*a = new int();
-		std::cout << "*a = " << *a << std::endl;
-		delete a;
-	}
-
 	title("Default construction: empty array");
 	{
 		Array<int>	empty;

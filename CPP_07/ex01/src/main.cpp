@@ -101,7 +101,7 @@ int	main(void) {
 
 		::iter(arr, 3, print<int>);
 		std::cout << "  (expected: [10] [20] [30])" << std::endl;
-		// ::iter(arr, 3, increment<int>);	// test, it shouldn't compile
+		// ::iter(arr, 3, increment<int>);
 	}
 	{
 		title("custom class (Point)");
