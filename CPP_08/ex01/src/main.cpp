@@ -2,6 +2,8 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <string>
+#include <sstream>
 
 #define MINT		"\033[38;5;121m"
 #define PINK		"\033[38;5;218m"
@@ -15,14 +17,45 @@ static void	title(const std::string &s) {
 	std::cout << std::endl << LAVENDER << "===== " << s << " =====" << RESET << std::endl;
 }
 
-static void	check(bool ok, const std::string &msg) {
-	if (ok) {
-		std::cout << MINT << "[OK] " << RESET << msg << std::endl;
+// Text version of any value, used both to compare and to display it
+template<typename T>
+static std::string	str(const T &value) {
+	std::ostringstream oss;
+	oss << std::boolalpha << value;
+	return oss.str();
+}
+
+template<typename T, typename U>
+static void	check(const std::string &msg, const T &result, const U &expected) {
+	const std::string	res = str(result);
+	const std::string	exp = str(expected);
+	const bool			ok = (res == exp);
+
+	std::cout << (ok ? MINT "[OK] " : PINK "[KO] ") << RESET << msg
+			  << " | result: " << res << " | expected: " << exp << std::endl;
+	if (ok)
 		g_passed++;
-	} else {
-		std::cout << PINK << "[KO] " << RESET << msg << std::endl;
+	else
 		g_failed++;
-	}
+}
+
+#define LIMIT_REACHED	Span::LimitReachedException().what()
+#define NOT_ENOUGH		Span::NotEnoughElementsException().what()
+
+// These return what happened as text: the value / "added", or the exception message
+static std::string	trySpan(Span &sp, int (Span::*span)()) {
+	try { return str((sp.*span)()); }
+	catch (std::exception &e) { return e.what(); }
+}
+
+static std::string	tryAdd(Span &sp, int num) {
+	try { sp.addNumber(num); return "added"; }
+	catch (std::exception &e) { return e.what(); }
+}
+
+static std::string	tryAddRange(Span &sp, std::vector<int> &v) {
+	try { sp.addMoreNumbers(v.begin(), v.end()); return "added"; }
+	catch (std::exception &e) { return e.what(); }
 }
 
 // Builds start, start+step, start+2*step, ... in random order, so the
@@ -44,45 +77,31 @@ static void	testSubject() {
 	sp.addNumber(17);
 	sp.addNumber(9);
 	sp.addNumber(11);
-	std::cout << sp.shortestSpan() << std::endl;
-	std::cout << sp.longestSpan() << std::endl;
-	check(sp.shortestSpan() == 2, "shortestSpan == 2");
-	check(sp.longestSpan() == 14, "longestSpan == 14");
+	check("shortestSpan", sp.shortestSpan(), 2);
+	check("longestSpan", sp.longestSpan(), 14);
 }
 
 static void	testExceptions() {
 	title("Exceptions");
 
 	Span empty(10);
-	try { empty.shortestSpan(); check(false, "shortestSpan on empty throws"); }
-	catch (Span::NotEnoughElementsException &e) { check(true, std::string("shortestSpan on empty throws: ") + e.what()); }
-
-	try { empty.longestSpan(); check(false, "longestSpan on empty throws"); }
-	catch (Span::NotEnoughElementsException &e) { check(true, std::string("longestSpan on empty throws: ") + e.what()); }
+	check("shortestSpan on empty", trySpan(empty, &Span::shortestSpan), NOT_ENOUGH);
+	check("longestSpan on empty", trySpan(empty, &Span::longestSpan), NOT_ENOUGH);
 
 	Span one(10);
 	one.addNumber(42);
-	try { one.shortestSpan(); check(false, "shortestSpan with 1 element throws"); }
-	catch (Span::NotEnoughElementsException &) { check(true, "shortestSpan with 1 element throws"); }
-
-	try { one.longestSpan(); check(false, "longestSpan with 1 element throws"); }
-	catch (Span::NotEnoughElementsException &) { check(true, "longestSpan with 1 element throws"); }
+	check("shortestSpan with 1 element", trySpan(one, &Span::shortestSpan), NOT_ENOUGH);
+	check("longestSpan with 1 element", trySpan(one, &Span::longestSpan), NOT_ENOUGH);
 
 	Span zero(0);
-	try { zero.addNumber(1); check(false, "addNumber on Span(0) throws"); }
-	catch (Span::LimitReachedException &e) { check(true, std::string("addNumber on Span(0) throws: ") + e.what()); }
+	check("addNumber on Span(0)", tryAdd(zero, 1), LIMIT_REACHED);
 
 	Span full(3);
 	full.addNumber(1);
 	full.addNumber(2);
-	full.addNumber(3);
-	try { full.addNumber(4); check(false, "addNumber on full Span throws"); }
-	catch (Span::LimitReachedException &) { check(true, "addNumber on full Span throws"); }
-	check(full.longestSpan() == 2, "Span unchanged after failed addNumber");
-
-	// catchable as std::exception too
-	try { full.addNumber(5); check(false, "catchable as std::exception"); }
-	catch (std::exception &) { check(true, "catchable as std::exception"); }
+	check("addNumber on last free slot", tryAdd(full, 3), "added");
+	check("addNumber on full Span", tryAdd(full, 4), LIMIT_REACHED);
+	check("longestSpan unchanged after failed addNumber", full.longestSpan(), 2);
 }
 
 static void	testEdgeValues() {
@@ -91,16 +110,16 @@ static void	testEdgeValues() {
 	Span two(2);
 	two.addNumber(5);
 	two.addNumber(5);
-	check(two.shortestSpan() == 0, "duplicates -> shortestSpan == 0");
-	check(two.longestSpan() == 0, "duplicates -> longestSpan == 0");
+	check("duplicates -> shortestSpan", two.shortestSpan(), 0);
+	check("duplicates -> longestSpan", two.longestSpan(), 0);
 
 	Span neg(4);
 	neg.addNumber(-10);
 	neg.addNumber(-3);
 	neg.addNumber(-20);
 	neg.addNumber(7);
-	check(neg.shortestSpan() == 7, "negatives -> shortestSpan == 7");
-	check(neg.longestSpan() == 27, "negatives -> longestSpan == 27");
+	check("negatives -> shortestSpan", neg.shortestSpan(), 7);
+	check("negatives -> longestSpan", neg.longestSpan(), 27);
 
 	Span unsorted(5);
 	unsorted.addNumber(100);
@@ -108,13 +127,13 @@ static void	testEdgeValues() {
 	unsorted.addNumber(50);
 	unsorted.addNumber(52);
 	unsorted.addNumber(-100);
-	check(unsorted.shortestSpan() == 2, "unsorted input -> shortestSpan == 2");
-	check(unsorted.longestSpan() == 200, "unsorted input -> longestSpan == 200");
+	check("unsorted input -> shortestSpan", unsorted.shortestSpan(), 2);
+	check("unsorted input -> longestSpan", unsorted.longestSpan(), 200);
 
 	Span big(2);
 	big.addNumber(0);
 	big.addNumber(2147483647);
-	check(big.longestSpan() == 2147483647, "0 and INT_MAX -> longestSpan == INT_MAX");
+	check("0 and INT_MAX -> longestSpan", big.longestSpan(), 2147483647);
 
 	// calling the spans must not reorder / modify the stored data
 	Span order(3);
@@ -123,7 +142,8 @@ static void	testEdgeValues() {
 	order.addNumber(20);
 	order.shortestSpan();
 	order.longestSpan();
-	check(order.shortestSpan() == 10 && order.longestSpan() == 20, "repeated calls give the same result");
+	check("repeated calls give the same result: shortestSpan", order.shortestSpan(), 10);
+	check("repeated calls give the same result: longestSpan", order.longestSpan(), 20);
 }
 
 static void	testRange() {
@@ -135,31 +155,30 @@ static void	testRange() {
 
 	Span exact(10);
 	exact.addMoreNumbers(v.begin(), v.end());
-	check(exact.shortestSpan() == 3 && exact.longestSpan() == 27, "range fills Span exactly");
-	try { exact.addNumber(1); check(false, "addNumber after full range throws"); }
-	catch (Span::LimitReachedException &) { check(true, "addNumber after full range throws"); }
+	check("range fills Span exactly: shortestSpan", exact.shortestSpan(), 3);
+	check("range fills Span exactly: longestSpan", exact.longestSpan(), 27);
+	check("addNumber after full range", tryAdd(exact, 1), LIMIT_REACHED);
 
 	Span tooSmall(5);
 	tooSmall.addNumber(1000);
-	try { tooSmall.addMoreNumbers(v.begin(), v.end()); check(false, "range too big throws"); }
-	catch (Span::LimitReachedException &) { check(true, "range too big throws"); }
-	try { tooSmall.shortestSpan(); check(false, "Span untouched after range too big"); }
-	catch (Span::NotEnoughElementsException &) { check(true, "Span untouched after range too big (still 1 element)"); }
+	check("range too big", tryAddRange(tooSmall, v), LIMIT_REACHED);
+	check("still 1 element after range too big", trySpan(tooSmall, &Span::shortestSpan), NOT_ENOUGH);
 
 	Span emptyRange(5);
 	emptyRange.addMoreNumbers(v.begin(), v.begin());
-	try { emptyRange.longestSpan(); check(false, "empty range adds nothing"); }
-	catch (Span::NotEnoughElementsException &) { check(true, "empty range adds nothing"); }
+	check("empty range adds nothing", trySpan(emptyRange, &Span::longestSpan), NOT_ENOUGH);
 
 	Span mixed(12);
 	mixed.addNumber(-1);
 	mixed.addMoreNumbers(v.begin(), v.end());
 	mixed.addNumber(100);
-	check(mixed.shortestSpan() == 1 && mixed.longestSpan() == 101, "mix of addNumber and addMoreNumbers");
+	check("mix of addNumber and addMoreNumbers: shortestSpan", mixed.shortestSpan(), 1);
+	check("mix of addNumber and addMoreNumbers: longestSpan", mixed.longestSpan(), 101);
 
 	Span partial(3);
 	partial.addMoreNumbers(v.begin() + 2, v.begin() + 5);	// 6, 9, 12
-	check(partial.shortestSpan() == 3 && partial.longestSpan() == 6, "sub-range of a vector");
+	check("sub-range of a vector: shortestSpan", partial.shortestSpan(), 3);
+	check("sub-range of a vector: longestSpan", partial.longestSpan(), 6);
 }
 
 static void	testCopy() {
@@ -171,42 +190,41 @@ static void	testCopy() {
 
 	Span b(a);
 	b.addNumber(11);
-	check(a.shortestSpan() == 9, "copy is deep (original unchanged)");
-	check(b.shortestSpan() == 1, "copy has its own data");
+	check("copy is deep (original unchanged)", a.shortestSpan(), 9);
+	check("copy has its own data", b.shortestSpan(), 1);
 
 	Span c(1);
 	c = a;
 	c.addNumber(4);	// capacity copied too (5), so this must not throw
-	check(c.shortestSpan() == 3 && a.shortestSpan() == 9, "assignment copies capacity and data deeply");
+	check("assignment copies capacity and data deeply: shortestSpan", c.shortestSpan(), 3);
+	check("assignment copies capacity and data deeply: original shortestSpan", a.shortestSpan(), 9);
 
 	Span d(2);
 	d.addNumber(1);
 	d.addNumber(2);
 	Span e(d);
-	try { e.addNumber(3); check(false, "copy keeps the limit"); }
-	catch (Span::LimitReachedException &) { check(true, "copy keeps the limit"); }
+	check("copy keeps the limit", tryAdd(e, 3), LIMIT_REACHED);
 
-	a = a;
-	check(a.shortestSpan() == 9, "self-assignment is safe");
+	Span &alias = a;
+	a = alias;
+	check("self-assignment is safe", a.shortestSpan(), 9);
 }
 
 static void	testRandomSmall() {
 	title("Random small shuffled sets (500 sets)");
-	bool ok = true;
-	for (int t = 0; t < 500 && ok; t++) {
+	int good = 0;
+	for (int t = 0; t < 500; t++) {
 		unsigned size = 2 + std::rand() % 50;
 		int step = 1 + std::rand() % 1000;
 		int start = std::rand() % 2000001 - 1000000;
 		std::vector<int> v = shuffledSequence(size, start, step);
 		Span sp(size);
 		sp.addMoreNumbers(v.begin(), v.end());
-		if (sp.shortestSpan() != step
-			|| sp.longestSpan() != static_cast<int>(size - 1) * step) {
-			ok = false;
-			std::cout << "mismatch on set of size " << size << std::endl;
-		}
+		if (sp.shortestSpan() == step
+			&& sp.longestSpan() == static_cast<int>(size - 1) * step)
+			good++;
 	}
-	check(ok, "500 random sets give the expected spans");
+	check("random sets with the right spans", good, 500);
 }
 
 static void	testBig(unsigned size) {
@@ -223,11 +241,10 @@ static void	testBig(unsigned size) {
 	int l = sp.longestSpan();
 	double ms = 1000.0 * (clock() - start) / CLOCKS_PER_SEC;
 
-	std::cout << "shortest: " << s << "  longest: " << l << "  (" << ms << " ms)" << std::endl;
-	check(s == step, "shortestSpan == step");
-	check(l == static_cast<int>(size - 1) * step, "longestSpan == (size - 1) * step");
-	try { sp.addNumber(0); check(false, "full big Span throws on addNumber"); }
-	catch (Span::LimitReachedException &) { check(true, "full big Span throws on addNumber"); }
+	std::cout << "time: " << ms << " ms" << std::endl;
+	check("shortestSpan", s, step);
+	check("longestSpan", l, static_cast<int>(size - 1) * step);
+	check("addNumber on full big Span", tryAdd(sp, 0), LIMIT_REACHED);
 }
 
 static void	testBigWithAddNumber() {
@@ -236,8 +253,8 @@ static void	testBigWithAddNumber() {
 	Span sp(10000);
 	for (size_t i = 0; i < v.size(); i++)
 		sp.addNumber(v[i]);
-	check(sp.shortestSpan() == 7, "shortestSpan == 7");
-	check(sp.longestSpan() == 9999 * 7, "longestSpan == 9999 * 7");
+	check("shortestSpan", sp.shortestSpan(), 7);
+	check("longestSpan", sp.longestSpan(), 9999 * 7);
 }
 
 int	main() {
@@ -254,7 +271,8 @@ int	main() {
 	testBig(100000);
 	testBig(1000000);
 
-	std::cout << std::endl << "Passed: " << MINT << g_passed << RESET
-		<< "  Failed: " << (g_failed ? PINK : MINT) << g_failed << RESET << std::endl;
+	std::cout << std::endl << LAVENDER << "===== Summary =====" << RESET << std::endl;
+	std::cout << MINT << "Passed: " << g_passed << RESET << "  "
+			  << (g_failed ? PINK : MINT) << "Failed: " << g_failed << RESET << std::endl;
 	return g_failed != 0;
 }
